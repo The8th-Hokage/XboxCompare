@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="xbox_bg">#0C0F12</color>
+    <color name="xbox_green">#107C10</color>
+    <color name="xbox_green_bright">#2CC84D</color>
+</resources>

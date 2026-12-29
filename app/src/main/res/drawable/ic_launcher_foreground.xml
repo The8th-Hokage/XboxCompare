@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left comparison card -->
+    <path
+        android:fillColor="#2CC84D"
+        android:pathData="M31,34h16a4,4 0 0,1 4,4v32a4,4 0 0,1 -4,4H31a4,4 0 0,1 -4,-4V38a4,4 0 0,1 4,-4z" />
+    <!-- Right comparison card -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M61,34h16a4,4 0 0,1 4,4v32a4,4 0 0,1 -4,4H61a4,4 0 0,1 -4,-4V38a4,4 0 0,1 4,-4z" />
+    <!-- Center divider arrow badge -->
+    <path
+        android:fillColor="#0C0F12"
+        android:pathData="M54,44a10,10 0 1,0 0,20a10,10 0 1,0 0,-20z" />
+    <path
+        android:strokeColor="#2CC84D"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M49,51h10m-3,-3l3,3l-3,3M59,57H49m3,3l-3,-3l3,-3" />
+</vector>
