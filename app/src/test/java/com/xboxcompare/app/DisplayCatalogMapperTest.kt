@@ -205,4 +205,102 @@ class DisplayCatalogMapperTest {
         assertFalse(result.releaseDateDifferent)
         assertTrue(result.publisherDifferent)
     }
+
+    @Test
+    fun `mapProduct ignores zero-price remediation upsells and parses real INR sale price and Game Pass tiers`() {
+        val product = ProductDto(
+            productId = "9NKX70BBCDRN",
+            localizedProperties = listOf(LocalizedPropertyDto(productTitle = "Forza Horizon 5 Standard Edition")),
+            displaySkuAvailabilities = listOf(
+                DisplaySkuAvailabilityDto(
+                    availabilities = listOf(
+                        com.xboxcompare.app.data.model.AvailabilityDto(
+                            actions = listOf("Details", "Purchase", "Browse"),
+                            remediationRequired = null,
+                            conditions = com.xboxcompare.app.data.model.AvailabilityConditionsDto(
+                                endDate = "2027-01-07T09:59:59Z"
+                            ),
+                            orderManagementData = com.xboxcompare.app.data.model.OrderManagementDataDto(
+                                price = com.xboxcompare.app.data.model.PriceDto(
+                                    currencyCode = "INR",
+                                    msrp = 3999.0,
+                                    listPrice = 1599.60
+                                )
+                            )
+                        ),
+                        com.xboxcompare.app.data.model.AvailabilityDto(
+                            actions = listOf("Details", "Purchase"),
+                            remediationRequired = true,
+                            orderManagementData = com.xboxcompare.app.data.model.OrderManagementDataDto(
+                                price = com.xboxcompare.app.data.model.PriceDto(
+                                    currencyCode = "INR",
+                                    msrp = 0.0,
+                                    listPrice = 0.0
+                                )
+                            ),
+                            remediations = listOf(
+                                com.xboxcompare.app.data.model.RemediationDto(bigId = "CFQ7TTC0K6L8"),
+                                com.xboxcompare.app.data.model.RemediationDto(bigId = "CFQ7TTC0KGQ8"),
+                                com.xboxcompare.app.data.model.RemediationDto(bigId = "CFQ7TTC0P85B")
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        val mapped = DisplayCatalogMapper.mapProduct(
+            product = product,
+            cloudCatalogIds = setOf("9NKX70BBCDRN"),
+            market = "IN"
+        )!!
+
+        assertNotNull(mapped.priceInfo)
+        assertEquals("₹1,599.60", mapped.priceInfo!!.formattedListPrice)
+        assertEquals("₹3,999", mapped.priceInfo!!.formattedMsrp)
+        assertEquals(60, mapped.priceInfo!!.discountPercent)
+        assertEquals("2027-01-07", mapped.priceInfo!!.saleEndDate)
+        assertTrue(mapped.isInGamePass)
+        assertTrue(com.xboxcompare.app.data.model.GamePassTier.CONSOLE in mapped.gamePassTiers)
+        assertTrue(com.xboxcompare.app.data.model.GamePassTier.PC in mapped.gamePassTiers)
+        assertTrue(com.xboxcompare.app.data.model.GamePassTier.PREMIUM in mapped.gamePassTiers)
+    }
+
+    @Test
+    fun `comparison picks lower price and Game Pass included game, handles mismatched currencies`() {
+        val left = XboxGame(
+            productId = "L",
+            title = "Left",
+            coverArtUrl = null,
+            releaseDate = null,
+            publisher = null,
+            genres = emptyList(),
+            approximateSizeBytes = null,
+            priceInfo = com.xboxcompare.app.data.model.GamePriceInfo("INR", 1047.0, 3490.0),
+            gamePassTiers = emptySet(),
+            cloudGamingStatus = CloudGamingStatus.NOT_LISTED,
+            capabilities = emptySet(),
+            rawAttributeTags = emptyList(),
+            averageRating = null,
+            ratingCount = null
+        )
+        val right = left.copy(
+            productId = "R",
+            title = "Right",
+            priceInfo = com.xboxcompare.app.data.model.GamePriceInfo("INR", 1599.60, 3999.0),
+            gamePassTiers = setOf(com.xboxcompare.app.data.model.GamePassTier.CONSOLE)
+        )
+
+        val result = ComparisonResult.compare(left, right)
+        assertEquals(ComparisonWinner.LEFT, result.priceWinner)
+        assertEquals(ComparisonWinner.RIGHT, result.gamePassWinner)
+        assertTrue(result.priceDifferent)
+        assertTrue(result.gamePassDifferent)
+
+        val usdMismatch = ComparisonResult.compare(
+            left,
+            right.copy(priceInfo = com.xboxcompare.app.data.model.GamePriceInfo("USD", 17.99, 59.99))
+        )
+        assertEquals(ComparisonWinner.NONE, usdMismatch.priceWinner)
+    }
 }

@@ -2,6 +2,8 @@ package com.xboxcompare.app.data.mapper
 
 import com.xboxcompare.app.data.model.AutosuggestResponseDto
 import com.xboxcompare.app.data.model.CloudGamingStatus
+import com.xboxcompare.app.data.model.GamePassTier
+import com.xboxcompare.app.data.model.GamePriceInfo
 import com.xboxcompare.app.data.model.GameSearchResult
 import com.xboxcompare.app.data.model.GraphicsCapability
 import com.xboxcompare.app.data.model.ImageDto
@@ -71,6 +73,8 @@ object DisplayCatalogMapper {
         product: ProductDto,
         relatedProducts: List<ProductDto> = emptyList(),
         cloudCatalogIds: Set<String>?,
+        gamePassConsoleIds: Set<String>? = null,
+        eaPlayIds: Set<String>? = null,
         market: String
     ): XboxGame? {
         val productId = product.productId?.trim()?.uppercase() ?: return null
@@ -141,6 +145,16 @@ object DisplayCatalogMapper {
             relatedProducts.mapNotNullTo(this) { it.productId?.trim()?.uppercase() }
         }
 
+        val priceInfo = extractRetailPrice(product)
+            ?: relatedProducts.firstNotNullOfOrNull { extractRetailPrice(it) }
+
+        val gamePassTiers = resolveGamePassTiers(
+            product = product,
+            idsToCheck = allIdsToCheck,
+            gamePassConsoleIds = gamePassConsoleIds,
+            eaPlayIds = eaPlayIds
+        )
+
         val (cloudStatus, cloudSource) = resolveCloudGaming(
             product = product,
             relatedProducts = relatedProducts,
@@ -158,6 +172,8 @@ object DisplayCatalogMapper {
             genres = genres,
             approximateSizeBytes = effectiveSize?.first,
             sizePlatform = effectiveSize?.second,
+            priceInfo = priceInfo,
+            gamePassTiers = gamePassTiers,
             cloudGamingStatus = cloudStatus,
             cloudGamingSource = cloudSource,
             capabilities = capabilities,
@@ -314,6 +330,74 @@ object DisplayCatalogMapper {
 
         // 3. Strictly return UNKNOWN ("N/A") if cloud catalog lookup failed
         return CloudGamingStatus.UNKNOWN to null
+    }
+
+    private fun extractRetailPrice(product: ProductDto): GamePriceInfo? {
+        val candidates = product.displaySkuAvailabilities
+            .flatMap { it.availabilities.orEmpty() }
+            .filter { av ->
+                // Ignore subscription upsell availabilities (RemediationRequired == true with ₹0/$0 price)
+                av.remediationRequired != true &&
+                    av.actions.orEmpty().any { it.equals("Purchase", ignoreCase = true) }
+            }
+
+        val browseCandidates = candidates.filter { av ->
+            av.actions.orEmpty().any { it.equals("Browse", ignoreCase = true) }
+        }
+        val pool = if (browseCandidates.isNotEmpty()) browseCandidates else candidates
+
+        val best = pool.mapNotNull { av ->
+            val price = av.orderManagementData?.price ?: return@mapNotNull null
+            val currency = price.currencyCode?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val listPrice = price.listPrice ?: return@mapNotNull null
+            val msrp = price.msrp ?: listPrice
+            if (listPrice < 0.0 || msrp < 0.0) return@mapNotNull null
+            val endDate = formatReleaseDate(av.conditions?.endDate)
+            GamePriceInfo(
+                currencyCode = currency.uppercase(),
+                listPrice = listPrice,
+                msrp = msrp,
+                saleEndDate = if (msrp > listPrice + 0.01) endDate else null
+            )
+        }.minWithOrNull(
+            // Prefer positive retail prices over stray 0.0 entries only if game isn't genuinely free;
+            // actually take the lowest real retail purchase price (free-to-play games only have 0.0).
+            compareBy<GamePriceInfo> { it.listPrice }
+        )
+
+        return best
+    }
+
+    private fun resolveGamePassTiers(
+        product: ProductDto,
+        idsToCheck: Set<String>,
+        gamePassConsoleIds: Set<String>?,
+        eaPlayIds: Set<String>?
+    ): Set<GamePassTier> = buildSet {
+        // 1. Authoritative Display Catalog subscription remediation IDs
+        val remediationIds = product.displaySkuAvailabilities
+            .flatMap { it.availabilities.orEmpty() }
+            .filter { it.remediationRequired == true }
+            .flatMap { it.remediations.orEmpty() }
+            .mapNotNull { it.bigId?.trim()?.uppercase() }
+            .toSet()
+
+        if ("CFQ7TTC0KHS0" in remediationIds) add(GamePassTier.ULTIMATE)
+        if ("CFQ7TTC0K6L8" in remediationIds) add(GamePassTier.CONSOLE)
+        if ("CFQ7TTC0KGQ8" in remediationIds) add(GamePassTier.PC)
+        if ("CFQ7TTC0P85B" in remediationIds) add(GamePassTier.PREMIUM)
+        if ("CFQ7TTC0K5DJ" in remediationIds) add(GamePassTier.ESSENTIAL)
+        if ("CFQ7TTC0K5DH" in remediationIds) add(GamePassTier.EA_PLAY)
+
+        // 2. Cross-check public Game Pass SIGL catalogs for Console & EA Play inclusion
+        if (gamePassConsoleIds != null && idsToCheck.any { it in gamePassConsoleIds }) {
+            if (GamePassTier.CONSOLE !in this && GamePassTier.ULTIMATE !in this && GamePassTier.PREMIUM !in this) {
+                add(GamePassTier.CONSOLE)
+            }
+        }
+        if (eaPlayIds != null && idsToCheck.any { it in eaPlayIds }) {
+            add(GamePassTier.EA_PLAY)
+        }
     }
 
     private fun formatReleaseDate(isoDate: String?): String? {

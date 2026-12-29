@@ -141,7 +141,34 @@ data class BundledSkuDto(
 
 @Serializable
 data class AvailabilityDto(
-    @SerialName("Actions") val actions: List<String>? = null
+    @SerialName("Actions") val actions: List<String>? = null,
+    @SerialName("Conditions") val conditions: AvailabilityConditionsDto? = null,
+    @SerialName("OrderManagementData") val orderManagementData: OrderManagementDataDto? = null,
+    @SerialName("RemediationRequired") val remediationRequired: Boolean? = null,
+    @SerialName("Remediations") val remediations: List<RemediationDto>? = null
+)
+
+@Serializable
+data class AvailabilityConditionsDto(
+    @SerialName("EndDate") val endDate: String? = null
+)
+
+@Serializable
+data class OrderManagementDataDto(
+    @SerialName("Price") val price: PriceDto? = null
+)
+
+@Serializable
+data class PriceDto(
+    @SerialName("CurrencyCode") val currencyCode: String? = null,
+    @SerialName("ListPrice") val listPrice: Double? = null,
+    @SerialName("MSRP") val msrp: Double? = null
+)
+
+@Serializable
+data class RemediationDto(
+    @SerialName("BigId") val bigId: String? = null,
+    @SerialName("Type") val type: String? = null
 )
 
 /**

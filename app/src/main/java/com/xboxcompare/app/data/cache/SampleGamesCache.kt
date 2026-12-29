@@ -1,6 +1,8 @@
 package com.xboxcompare.app.data.cache
 
 import com.xboxcompare.app.data.model.CloudGamingStatus
+import com.xboxcompare.app.data.model.GamePassTier
+import com.xboxcompare.app.data.model.GamePriceInfo
 import com.xboxcompare.app.data.model.GameSearchResult
 import com.xboxcompare.app.data.model.GraphicsCapability
 import com.xboxcompare.app.data.model.XboxGame
@@ -22,6 +24,13 @@ object SampleGamesCache {
             genres = listOf("Racing & flying"),
             approximateSizeBytes = 162_640_646_144L,
             sizePlatform = "Xbox Console",
+            priceInfo = GamePriceInfo(
+                currencyCode = "INR",
+                listPrice = 1599.60,
+                msrp = 3999.0,
+                saleEndDate = "2027-01-07"
+            ),
+            gamePassTiers = setOf(GamePassTier.CONSOLE, GamePassTier.PC, GamePassTier.PREMIUM),
             cloudGamingStatus = CloudGamingStatus.AVAILABLE,
             cloudGamingSource = "Game Pass Cloud Catalog (Cached)",
             capabilities = setOf(
@@ -51,6 +60,13 @@ object SampleGamesCache {
             genres = listOf("Shooter"),
             approximateSizeBytes = 151_647_887_360L,
             sizePlatform = "Xbox Console",
+            priceInfo = GamePriceInfo(
+                currencyCode = "INR",
+                listPrice = 1649.67,
+                msrp = 4999.0,
+                saleEndDate = "2027-01-07"
+            ),
+            gamePassTiers = setOf(GamePassTier.CONSOLE, GamePassTier.PC, GamePassTier.PREMIUM),
             cloudGamingStatus = CloudGamingStatus.AVAILABLE,
             cloudGamingSource = "Game Pass Cloud Catalog (Cached)",
             capabilities = setOf(
@@ -85,6 +101,13 @@ object SampleGamesCache {
             genres = listOf("Role playing"),
             approximateSizeBytes = 149_123_375_104L,
             sizePlatform = "Xbox Console",
+            priceInfo = GamePriceInfo(
+                currencyCode = "INR",
+                listPrice = 1739.50,
+                msrp = 3479.0,
+                saleEndDate = "2027-01-07"
+            ),
+            gamePassTiers = setOf(GamePassTier.CONSOLE, GamePassTier.PC, GamePassTier.PREMIUM),
             cloudGamingStatus = CloudGamingStatus.AVAILABLE,
             cloudGamingSource = "Game Pass Cloud Catalog (Cached)",
             capabilities = setOf(
@@ -114,6 +137,13 @@ object SampleGamesCache {
             genres = listOf("Role playing"),
             approximateSizeBytes = 85_730_664_448L,
             sizePlatform = "Xbox Console",
+            priceInfo = GamePriceInfo(
+                currencyCode = "INR",
+                listPrice = 1047.0,
+                msrp = 3490.0,
+                saleEndDate = "2027-01-07"
+            ),
+            gamePassTiers = emptySet(),
             cloudGamingStatus = CloudGamingStatus.NOT_LISTED,
             cloudGamingSource = "Not in Cloud Catalog (Cached)",
             capabilities = setOf(
@@ -148,6 +178,13 @@ object SampleGamesCache {
             genres = listOf("Action & adventure", "Role playing"),
             approximateSizeBytes = 78_378_328_064L,
             sizePlatform = "Xbox Console",
+            priceInfo = GamePriceInfo(
+                currencyCode = "INR",
+                listPrice = 2274.35,
+                msrp = 3499.0,
+                saleEndDate = "2027-01-07"
+            ),
+            gamePassTiers = emptySet(),
             cloudGamingStatus = CloudGamingStatus.NOT_LISTED,
             cloudGamingSource = "Not in Cloud Catalog (Cached)",
             capabilities = setOf(
@@ -177,6 +214,13 @@ object SampleGamesCache {
             genres = listOf("Shooter"),
             approximateSizeBytes = 136_229_900_288L,
             sizePlatform = "Xbox Console",
+            priceInfo = GamePriceInfo(
+                currencyCode = "INR",
+                listPrice = 674.75,
+                msrp = 2699.0,
+                saleEndDate = "2027-01-07"
+            ),
+            gamePassTiers = setOf(GamePassTier.ULTIMATE, GamePassTier.CONSOLE, GamePassTier.PC),
             cloudGamingStatus = CloudGamingStatus.NOT_LISTED,
             cloudGamingSource = "Not in Cloud Catalog (Cached)",
             capabilities = setOf(

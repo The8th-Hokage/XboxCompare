@@ -122,6 +122,8 @@ fun ComparisonScreen(
 
             if (left != null && right != null && comparison != null) {
                 val hiddenRows = listOf(
+                    !comparison.priceDifferent,
+                    !comparison.gamePassDifferent,
                     !comparison.storageDifferent,
                     !comparison.cloudDifferent,
                     !comparison.graphicsDifferent,

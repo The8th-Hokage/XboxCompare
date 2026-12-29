@@ -17,6 +17,62 @@ enum class CloudGamingStatus(val displayLabel: String) {
     UNKNOWN("N/A")
 }
 
+enum class GamePassTier(val shortLabel: String) {
+    ULTIMATE("Ultimate"),
+    CONSOLE("Console"),
+    PC("PC"),
+    PREMIUM("Premium"),
+    ESSENTIAL("Essential"),
+    EA_PLAY("EA Play")
+}
+
+data class GamePriceInfo(
+    val currencyCode: String,
+    val listPrice: Double,
+    val msrp: Double,
+    val saleEndDate: String? = null
+) {
+    val isFree: Boolean
+        get() = listPrice <= 0.0 && msrp <= 0.0
+
+    val isOnSale: Boolean
+        get() = msrp > 0.0 && listPrice >= 0.0 && listPrice < msrp - 0.01
+
+    val discountPercent: Int
+        get() = if (isOnSale) {
+            (((msrp - listPrice) / msrp) * 100.0).roundToInt().coerceIn(1, 99)
+        } else {
+            0
+        }
+
+    val formattedListPrice: String
+        get() = if (isFree) "Free" else formatCurrency(listPrice, currencyCode)
+
+    val formattedMsrp: String?
+        get() = if (isOnSale) formatCurrency(msrp, currencyCode) else null
+
+    private fun formatCurrency(amount: Double, code: String): String {
+        val symbol = when (code.uppercase(Locale.US)) {
+            "INR" -> "₹"
+            "USD" -> "$"
+            "GBP" -> "£"
+            "EUR" -> "€"
+            else -> "$code "
+        }
+        val locale = if (code.equals("INR", ignoreCase = true)) {
+            Locale("en", "IN")
+        } else {
+            Locale.US
+        }
+        val isWhole = kotlin.math.abs(amount - amount.roundToInt()) < 0.005
+        val formatter = NumberFormat.getNumberInstance(locale).apply {
+            minimumFractionDigits = if (isWhole) 0 else 2
+            maximumFractionDigits = if (isWhole) 0 else 2
+        }
+        return "$symbol${formatter.format(amount)}"
+    }
+}
+
 enum class GraphicsCapability(
     val shortLabel: String,
     val fullLabel: String,
@@ -48,6 +104,8 @@ data class XboxGame(
     val genres: List<String>,
     val approximateSizeBytes: Long?,
     val sizePlatform: String? = null,
+    val priceInfo: GamePriceInfo? = null,
+    val gamePassTiers: Set<GamePassTier> = emptySet(),
     val cloudGamingStatus: CloudGamingStatus,
     val cloudGamingSource: String? = null,
     val capabilities: Set<GraphicsCapability>,
@@ -57,6 +115,12 @@ data class XboxGame(
     val isFromCache: Boolean = false,
     val market: String = "IN"
 ) {
+    val isInGamePass: Boolean
+        get() = gamePassTiers.isNotEmpty()
+
+    val formattedPrice: String
+        get() = priceInfo?.formattedListPrice ?: "N/A"
+
     val formattedSize: String
         get() {
             val bytes = approximateSizeBytes ?: return "N/A"
@@ -115,15 +179,22 @@ data class XboxGame(
     val capabilitySummaryKey: String
         get() = capabilities.sortedBy { it.ordinal }.joinToString(",") { it.name }
 
+    val gamePassSummaryKey: String
+        get() = gamePassTiers.sortedBy { it.ordinal }.joinToString(",") { it.name }
+
     val roundedStars: Int
         get() = (averageRating ?: 0.0).roundToInt().coerceIn(0, 5)
 }
 
 data class ComparisonResult(
+    val priceWinner: ComparisonWinner,
+    val gamePassWinner: ComparisonWinner,
     val storageWinner: ComparisonWinner,
     val cloudWinner: ComparisonWinner,
     val graphicsWinner: ComparisonWinner,
     val ratingWinner: ComparisonWinner,
+    val priceDifferent: Boolean,
+    val gamePassDifferent: Boolean,
     val storageDifferent: Boolean,
     val cloudDifferent: Boolean,
     val graphicsDifferent: Boolean,
@@ -132,10 +203,30 @@ data class ComparisonResult(
     val publisherDifferent: Boolean
 ) {
     val hasAnyCoreDifference: Boolean
-        get() = storageDifferent || cloudDifferent || graphicsDifferent || ratingDifferent
+        get() = priceDifferent || gamePassDifferent || storageDifferent ||
+            cloudDifferent || graphicsDifferent || ratingDifferent
 
     companion object {
         fun compare(left: XboxGame, right: XboxGame): ComparisonResult {
+            val priceWinner = when {
+                left.priceInfo == null || right.priceInfo == null -> ComparisonWinner.NONE
+                !left.priceInfo.currencyCode.equals(right.priceInfo.currencyCode, ignoreCase = true) -> ComparisonWinner.NONE
+                left.priceInfo.listPrice < right.priceInfo.listPrice - 0.01 -> ComparisonWinner.LEFT
+                right.priceInfo.listPrice < left.priceInfo.listPrice - 0.01 -> ComparisonWinner.RIGHT
+                else -> ComparisonWinner.TIE
+            }
+
+            val gamePassWinner = when {
+                left.isInGamePass && !right.isInGamePass -> ComparisonWinner.LEFT
+                right.isInGamePass && !left.isInGamePass -> ComparisonWinner.RIGHT
+                left.isInGamePass && right.isInGamePass -> when {
+                    left.gamePassTiers.size > right.gamePassTiers.size -> ComparisonWinner.LEFT
+                    right.gamePassTiers.size > left.gamePassTiers.size -> ComparisonWinner.RIGHT
+                    else -> ComparisonWinner.TIE
+                }
+                else -> ComparisonWinner.TIE
+            }
+
             val storageWinner = when {
                 left.approximateSizeBytes == null || right.approximateSizeBytes == null -> ComparisonWinner.NONE
                 left.approximateSizeBytes < right.approximateSizeBytes -> ComparisonWinner.LEFT
@@ -170,10 +261,15 @@ data class ComparisonResult(
             }
 
             return ComparisonResult(
+                priceWinner = priceWinner,
+                gamePassWinner = gamePassWinner,
                 storageWinner = storageWinner,
                 cloudWinner = cloudWinner,
                 graphicsWinner = graphicsWinner,
                 ratingWinner = ratingWinner,
+                priceDifferent = left.formattedPrice != right.formattedPrice ||
+                    left.priceInfo?.discountPercent != right.priceInfo?.discountPercent,
+                gamePassDifferent = left.gamePassSummaryKey != right.gamePassSummaryKey,
                 storageDifferent = left.formattedSize != right.formattedSize,
                 cloudDifferent = left.cloudGamingStatus != right.cloudGamingStatus,
                 graphicsDifferent = left.capabilitySummaryKey != right.capabilitySummaryKey,

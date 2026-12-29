@@ -35,23 +35,32 @@ jobs:
       - name: Run unit tests & assemble debug APK
         run: gradle testDebugUnitTest assembleDebug --no-daemon
 
-      - name: Rename APK for release download
-        run: cp app/build/outputs/apk/debug/app-debug.apk XboxCompare-v1.0.0.apk
+      - name: Extract version & prepare release APK
+        id: meta
+        run: |
+          VER=$(grep 'versionName = ' app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+          TAG="v${VER}"
+          APK="XboxCompare-${TAG}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$APK"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: XboxCompare-debug-apk
-          path: XboxCompare-v1.0.0.apk
+          path: ${{ steps.meta.outputs.apk }}
 
-      - name: Attach APK to GitHub Release v1.0.0
+      - name: Publish APK to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          APK: ${{ steps.meta.outputs.apk }}
         run: |
-          if gh release view v1.0.0 > /dev/null 2>&1; then
-            gh release upload v1.0.0 XboxCompare-v1.0.0.apk --clobber
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
           else
-            gh release create v1.0.0 XboxCompare-v1.0.0.apk \
-              --title "XboxCompare v1.0.0" \
-              --notes "Debug APK build of XboxCompare. Tap XboxCompare-v1.0.0.apk to download and install on Android."
+            gh release create "$TAG" "$APK" \
+              --title "XboxCompare $TAG" \
+              --notes "XboxCompare $TAG debug APK: adds live INR/USD store price, sale discounts with end date, and Game Pass inclusion tiers (Ultimate, Console, PC, Premium, Essential, EA Play)."
           fi

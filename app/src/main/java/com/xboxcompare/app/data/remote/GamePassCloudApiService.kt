@@ -19,5 +19,7 @@ interface GamePassCloudApiService {
 
     companion object {
         const val CLOUD_GAMING_SIGL_ID = "29a81209-df6f-41fd-a528-2ae6b91f719c"
+        const val CONSOLE_GAME_PASS_SIGL_ID = "f6f1f99f-9b49-4ccd-b3bf-4d9767a77f5e"
+        const val EA_PLAY_SIGL_ID = "b8900d09-a491-44cc-916e-32b5acae621b"
     }
 }

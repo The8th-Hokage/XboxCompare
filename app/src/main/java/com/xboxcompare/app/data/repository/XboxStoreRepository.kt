@@ -42,8 +42,14 @@ class XboxStoreRepository(
     private val defaultMarket: String = GameRepository.DEFAULT_MARKET
 ) : GameRepository {
 
-    private val cloudMutex = Mutex()
-    private val cachedCloudIdsByMarket = mutableMapOf<String, Set<String>>()
+    private data class CatalogMembershipSets(
+        val cloudIds: Set<String>?,
+        val consoleGamePassIds: Set<String>?,
+        val eaPlayIds: Set<String>?
+    )
+
+    private val catalogMutex = Mutex()
+    private val cachedMembershipsByMarket = mutableMapOf<String, CatalogMembershipSets>()
     private val inMemoryGameCache = mutableMapOf<String, XboxGame>()
 
     override fun getPopularSampleGames(): List<GameSearchResult> = SampleGamesCache.search("")
@@ -89,7 +95,7 @@ class XboxStoreRepository(
             val cacheKey = "$market:$normalizedId"
 
             try {
-                val cloudIds = getCloudGamingIdsSafe(market)
+                val memberships = getMembershipSetsSafe(market)
                 val primaryResponse = storeApi.getProducts(
                     bigIds = normalizedId,
                     market = market,
@@ -120,7 +126,9 @@ class XboxStoreRepository(
                 val mapped = DisplayCatalogMapper.mapProduct(
                     product = primaryProduct,
                     relatedProducts = relatedProducts,
-                    cloudCatalogIds = cloudIds,
+                    cloudCatalogIds = memberships.cloudIds,
+                    gamePassConsoleIds = memberships.consoleGamePassIds,
+                    eaPlayIds = memberships.eaPlayIds,
                     market = market
                 ) ?: throw IllegalStateException("Unable to parse catalog data for $normalizedId")
 
@@ -142,36 +150,46 @@ class XboxStoreRepository(
             }
         }
 
-    private suspend fun getCloudGamingIdsSafe(market: String): Set<String>? {
+    private suspend fun getMembershipSetsSafe(market: String): CatalogMembershipSets {
         val key = market.uppercase()
-        cloudMutex.withLock {
-            cachedCloudIdsByMarket[key]?.let { return it }
+        catalogMutex.withLock {
+            cachedMembershipsByMarket[key]?.let { return it }
         }
 
-        val fetched = runCatching {
-            cloudApi.getCloudCatalogIds(market = key)
+        val cloudIds = fetchSiglSafe(GamePassCloudApiService.CLOUD_GAMING_SIGL_ID, key)
+        val consoleIds = fetchSiglSafe(GamePassCloudApiService.CONSOLE_GAME_PASS_SIGL_ID, key)
+        val eaPlayIds = fetchSiglSafe(GamePassCloudApiService.EA_PLAY_SIGL_ID, key)
+
+        val result = CatalogMembershipSets(
+            cloudIds = cloudIds,
+            consoleGamePassIds = consoleIds,
+            eaPlayIds = eaPlayIds
+        )
+
+        if (cloudIds != null || consoleIds != null || eaPlayIds != null) {
+            catalogMutex.withLock {
+                cachedMembershipsByMarket[key] = result
+            }
+        }
+        return result
+    }
+
+    private suspend fun fetchSiglSafe(siglId: String, marketKey: String): Set<String>? {
+        return runCatching {
+            cloudApi.getCloudCatalogIds(siglId = siglId, market = marketKey)
                 .mapNotNull { it.id?.trim()?.uppercase() }
                 .filter { it.isNotEmpty() }
                 .toSet()
-        }.getOrNull() ?: runCatching {
-            // Fallback to US cloud catalog if regional SIGL endpoint rejects market
-            if (key != "US") {
-                cloudApi.getCloudCatalogIds(market = "US")
+        }.getOrNull()?.takeIf { it.isNotEmpty() } ?: if (marketKey != "US") {
+            runCatching {
+                cloudApi.getCloudCatalogIds(siglId = siglId, market = "US")
                     .mapNotNull { it.id?.trim()?.uppercase() }
                     .filter { it.isNotEmpty() }
                     .toSet()
-            } else {
-                null
-            }
-        }.getOrNull()
-
-        if (!fetched.isNullOrEmpty()) {
-            cloudMutex.withLock {
-                cachedCloudIdsByMarket[key] = fetched
-            }
-            return fetched
+            }.getOrNull()?.takeIf { it.isNotEmpty() }
+        } else {
+            null
         }
-        return null
     }
 
     private fun friendlyNetworkError(error: Throwable): String {

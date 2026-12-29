@@ -31,7 +31,9 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Hd
+import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.rounded.CardMembership
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,12 +48,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xboxcompare.app.data.model.CloudGamingStatus
 import com.xboxcompare.app.data.model.ComparisonResult
 import com.xboxcompare.app.data.model.ComparisonWinner
+import com.xboxcompare.app.data.model.GamePassTier
 import com.xboxcompare.app.data.model.XboxGame
 import com.xboxcompare.app.ui.theme.BadgeSlate
 import com.xboxcompare.app.ui.theme.BgDark
@@ -129,6 +133,8 @@ fun ComparisonGrid(
     modifier: Modifier = Modifier
 ) {
     val visibleCoreRows = buildList {
+        if (!showDifferencesOnly || result.priceDifferent) add("price")
+        if (!showDifferencesOnly || result.gamePassDifferent) add("gamepass")
         if (!showDifferencesOnly || result.storageDifferent) add("storage")
         if (!showDifferencesOnly || result.cloudDifferent) add("cloud")
         if (!showDifferencesOnly || result.graphicsDifferent) add("graphics")
@@ -152,6 +158,38 @@ fun ComparisonGrid(
                     style = MaterialTheme.typography.bodyMedium.copy(color = TextSecondary)
                 )
             }
+        }
+
+        // 0. Live Store Price & Discounts
+        if ("price" in visibleCoreRows) {
+            ComparisonSectionCard(
+                icon = Icons.Outlined.LocalOffer,
+                title = "Store Price & Deals",
+                subtitle = "Current ${leftGame.market} digital price (lower highlighted)",
+                winner = result.priceWinner,
+                leftContent = { isWinner ->
+                    PriceCell(game = leftGame, isWinner = isWinner)
+                },
+                rightContent = { isWinner ->
+                    PriceCell(game = rightGame, isWinner = isWinner)
+                }
+            )
+        }
+
+        // 0b. Game Pass Inclusion
+        if ("gamepass" in visibleCoreRows) {
+            ComparisonSectionCard(
+                icon = Icons.Rounded.CardMembership,
+                title = "Game Pass Inclusion",
+                subtitle = "Subscription tiers reported by Microsoft Store",
+                winner = result.gamePassWinner,
+                leftContent = { isWinner ->
+                    GamePassCell(game = leftGame, isWinner = isWinner)
+                },
+                rightContent = { isWinner ->
+                    GamePassCell(game = rightGame, isWinner = isWinner)
+                }
+            )
         }
 
         // 1. Storage Required (smaller size highlighted)
@@ -389,6 +427,144 @@ private fun ComparisonValueCell(
     ) {
         Box(modifier = Modifier.padding(12.dp)) {
             content()
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PriceCell(
+    game: XboxGame,
+    isWinner: Boolean
+) {
+    val price = game.priceInfo
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (isWinner) {
+            WinnerPill(if (price?.isFree == true) "Free" else "Lower Price")
+        }
+        if (price != null) {
+            Text(
+                text = price.formattedListPrice,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 21.sp,
+                    color = when {
+                        price.isFree || isWinner -> XboxGreenBright
+                        else -> TextPrimary
+                    }
+                )
+            )
+            if (price.isOnSale && price.formattedMsrp != null) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = price.formattedMsrp!!,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = TextTertiary,
+                            textDecoration = TextDecoration.LineThrough,
+                            fontSize = 11.5.sp
+                        )
+                    )
+                    Surface(
+                        color = XboxGreenSoft,
+                        shape = RoundedCornerShape(5.dp),
+                        border = BorderStroke(1.dp, XboxGreenBright.copy(alpha = 0.5f))
+                    ) {
+                        Text(
+                            text = "-${price.discountPercent}%",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = XboxGreenBright,
+                                fontSize = 9.5.sp
+                            ),
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+                price.saleEndDate?.let { endDate ->
+                    Text(
+                        text = "Sale ends $endDate",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = TextTertiary,
+                            fontSize = 10.sp
+                        )
+                    )
+                }
+            } else {
+                Text(
+                    text = if (price.isFree) "Free to play / download" else "Regular Store price",
+                    style = MaterialTheme.typography.bodySmall.copy(color = TextTertiary)
+                )
+            }
+        } else {
+            Text(
+                text = "N/A",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 21.sp,
+                    color = TextTertiary
+                )
+            )
+            Text(
+                text = "No retail price listed",
+                style = MaterialTheme.typography.bodySmall.copy(color = TextTertiary)
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GamePassCell(
+    game: XboxGame,
+    isWinner: Boolean
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (isWinner) WinnerPill("Included")
+        if (game.isInGamePass) {
+            Text(
+                text = "Included",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    color = XboxGreenBright,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                game.gamePassTiers.sortedBy { it.ordinal }.forEach { tier ->
+                    val isEaPlay = tier == GamePassTier.EA_PLAY
+                    Surface(
+                        color = if (isEaPlay) CloudBlue.copy(alpha = 0.14f) else BadgeSlate,
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isEaPlay) CloudBlue.copy(alpha = 0.45f) else OutlineSubtle
+                        )
+                    ) {
+                        Text(
+                            text = tier.shortLabel,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = if (isEaPlay) CloudBlue else TextPrimary,
+                                fontSize = 9.5.sp
+                            )
+                        )
+                    }
+                }
+            }
+        } else {
+            Text(
+                text = "Not Included",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    color = TextSecondary,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            Text(
+                text = "Purchase separately",
+                style = MaterialTheme.typography.bodySmall.copy(color = TextTertiary)
+            )
         }
     }
 }
