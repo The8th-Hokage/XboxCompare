@@ -22,6 +22,11 @@ jobs:
           java-version: "21"
           distribution: "temurin"
 
+      - name: Ensure Android SDK 35 is installed
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
       - name: Setup Gradle 8.8
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -30,8 +35,23 @@ jobs:
       - name: Run unit tests & assemble debug APK
         run: gradle testDebugUnitTest assembleDebug --no-daemon
 
+      - name: Rename APK for release download
+        run: cp app/build/outputs/apk/debug/app-debug.apk XboxCompare-v1.0.0.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: XboxCompare-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: XboxCompare-v1.0.0.apk
+
+      - name: Attach APK to GitHub Release v1.0.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.0.0 > /dev/null 2>&1; then
+            gh release upload v1.0.0 XboxCompare-v1.0.0.apk --clobber
+          else
+            gh release create v1.0.0 XboxCompare-v1.0.0.apk \
+              --title "XboxCompare v1.0.0" \
+              --notes "Debug APK build of XboxCompare. Tap XboxCompare-v1.0.0.apk to download and install on Android."
+          fi
